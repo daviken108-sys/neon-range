@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Range 3D</title>
+<style>
+:root{--cyan:#55f5d0;--pink:#ff5b88;--ink:#eaf5ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:hidden;background:#07111e;color:var(--ink);font-family:Georgia,serif}
+.game{width:min(1100px,100vw);height:min(780px,100vh);padding:20px;display:grid;grid-template-rows:auto 1fr auto;gap:12px;background:radial-gradient(circle at 75% 10%,#174255,transparent 35%),linear-gradient(145deg,#0b1928,#040a12)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}h1{margin:0;font-size:clamp(25px,5vw,43px);letter-spacing:3px;text-transform:uppercase}.tag,footer{font:11px monospace;letter-spacing:1px;color:#91a5bd}.tag{color:var(--cyan)}.brand{display:flex;align-items:baseline;gap:12px}.hud{display:flex;gap:8px}.stat{min-width:86px;padding:8px 10px;border-left:2px solid var(--cyan);background:#ffffff09}.stat b{display:block;color:var(--cyan);font:700 19px monospace}.stat span{font:10px monospace;color:#91a5bd}
+.arena{position:relative;min-height:0;overflow:hidden;border:1px solid #396477;box-shadow:0 0 0 5px #081622,0 20px 60px #0008;background:#071522}canvas{display:block;width:100%;height:100%;cursor:none;touch-action:none}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#040b13a8;text-align:center;padding:20px}.overlay.hidden{display:none}.card{max-width:430px;padding:28px;border:1px solid #4b7a8e;background:#0c1727ee;box-shadow:12px 12px #55f5d014}.card h2{margin:0 0 10px;font-size:34px}.card p{margin:0 0 20px;color:#b6c8d8;font:14px/1.6 monospace}button{padding:13px 18px;border:0;background:var(--cyan);color:#031118;font:700 12px monospace;letter-spacing:1px;cursor:pointer}button:hover{background:#b7ffed}.pause{color:var(--cyan);cursor:pointer}@media(max-width:620px){.game{padding:12px;gap:9px}.game header{display:block}.brand{margin-bottom:10px}.hud{width:100%}.stat{flex:1;min-width:0}}
+</style>
+</head>
+<body>
+<main class="game">
+<header><div class="brand"><h1>Neon Range</h1><span class="tag">3D LIVE FIRE</span></div><div class="hud" aria-live="polite"><div class="stat"><b id="score">00000</b><span>SCORE</span></div><div class="stat"><b id="wave">01</b><span>WAVE</span></div><div class="stat"><b id="lives">♥♥♥</b><span>SHIELDS</span></div></div></header>
+<section class="arena"><canvas id="canvas" tabindex="0" aria-label="Shooting game"></canvas><div class="overlay" id="overlay"><div class="card"><h2 id="title">Ready, shooter?</h2><p id="message">Move your aim and click to fire.<br>Clear every wave before targets escape.</p><button id="start">START RANGE</button></div></div></section>
+<footer><span>WASD / ARROWS MOVE &nbsp; • &nbsp; MOUSE AIM &nbsp; • &nbsp; CLICK FIRE</span><span class="pause" id="pause">[ P ] PAUSE</span></footer>
+</main>
+<script type="text/plain">
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),overlay=document.getElementById('overlay'),start=document.getElementById('start');
+const score=document.getElementById('score'),wave=document.getElementById('wave'),lives=document.getElementById('lives');let width,height,last=0;
+let state={active:false,paused:false,score:0,wave:1,lives:3,targets:[],sparks:[],shots:[],aim:{x:0,y:0}};
+function resize(){const box=canvas.getBoundingClientRect(),ratio=devicePixelRatio||1;width=box.width;height=box.height;canvas.width=width*ratio;canvas.height=height*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);if(!state.aim.x)state.aim={x:width/2,y:height/2}}
+function hud(){score.textContent=String(state.score).padStart(5,'0');wave.textContent=String(state.wave).padStart(2,'0');lives.textContent='♥'.repeat(state.lives)+'♡'.repeat(3-state.lives)}
+function spawn(){const radius=15+Math.random()*11;state.targets.push({x:radius+Math.random()*(width-radius*2),y:height+radius,radius,speed:25+state.wave*5+Math.random()*18,phase:Math.random()*8})}
+function reset(){state={active:true,paused:false,score:0,wave:1,lives:3,targets:[],sparks:[],shots:[],aim:{x:width/2,y:height/2}};for(let i=0;i<5;i++)spawn();hud();overlay.classList.add('hidden');canvas.focus()}
+function finish(){state.active=false;document.getElementById('title').textContent='Range lost';document.getElementById('message').innerHTML='Final score: <strong>'+String(state.score).padStart(5,'0')+'</strong><br>Targets reached the perimeter.';start.textContent='TRY AGAIN';overlay.classList.remove('hidden')}
+function fire(){if(!state.active||state.paused)return;state.shots.push({x:state.aim.x,y:state.aim.y,life:.2});for(let i=state.targets.length-1;i>=0;i--){const t=state.targets[i];if(Math.hypot(t.x-state.aim.x,t.y-state.aim.y)<t.radius+14){state.score+=Math.round(100+t.radius);for(let n=0;n<14;n++)state.sparks.push({x:t.x,y:t.y,vx:(Math.random()-.5)*150,vy:(Math.random()-.5)*150,life:.6});state.targets.splice(i,1);break}}hud()}
+function update(dt){if(!state.active||state.paused)return;state.targets.forEach(t=>{t.y-=t.speed*dt;t.x+=Math.sin(performance.now()/700+t.phase)*12*dt});for(let i=state.targets.length-1;i>=0;i--)if(state.targets[i].y< -state.targets[i].radius){state.targets.splice(i,1);state.lives--;hud();if(!state.lives)finish()}state.shots.forEach(s=>s.life-=dt);state.shots=state.shots.filter(s=>s.life>0);state.sparks.forEach(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt});state.sparks=state.sparks.filter(s=>s.life>0);if(!state.targets.length&&state.active){state.wave++;for(let i=0;i<4+state.wave;i++)spawn();hud()}}
+function draw(){ctx.clearRect(0,0,width,height);ctx.fillStyle='#071522';ctx.fillRect(0,0,width,height);ctx.strokeStyle='#55f5d014';for(let x=0;x<width;x+=42){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke()}for(let y=0;y<height;y+=42){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke()}state.targets.forEach(t=>{ctx.beginPath();ctx.arc(t.x,t.y,t.radius+5,0,Math.PI*2);ctx.strokeStyle='#ff5b8838';ctx.stroke();ctx.beginPath();ctx.arc(t.x,t.y,t.radius,0,Math.PI*2);ctx.fillStyle='#ff5b88';ctx.fill();ctx.beginPath();ctx.arc(t.x,t.y,t.radius*.55,0,Math.PI*2);ctx.fillStyle='#071522';ctx.fill();ctx.beginPath();ctx.arc(t.x,t.y,t.radius*.18,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill()});state.sparks.forEach(s=>{ctx.globalAlpha=s.life;ctx.fillStyle='#55f5d0';ctx.fillRect(s.x,s.y,3,3);ctx.globalAlpha=1});state.shots.forEach(s=>{ctx.globalAlpha=s.life*5;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,24-s.life*80,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1});const{x,y}=state.aim;ctx.strokeStyle='#55f5d0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.moveTo(x-24,y);ctx.lineTo(x-8,y);ctx.moveTo(x+8,y);ctx.lineTo(x+24,y);ctx.moveTo(x,y-24);ctx.lineTo(x,y-8);ctx.moveTo(x,y+8);ctx.lineTo(x,y+24);ctx.stroke()}
+function loop(time){const dt=Math.min((time-last)/1000,.04);last=time;update(dt);draw();requestAnimationFrame(loop)}
+function point(e){const box=canvas.getBoundingClientRect();state.aim={x:e.clientX-box.left,y:e.clientY-box.top}}canvas.addEventListener('pointermove',point);canvas.addEventListener('pointerdown',e=>{point(e);fire()});start.addEventListener('click',reset);document.getElementById('pause').onclick=()=>{if(state.active)state.paused=!state.paused};window.onkeydown=e=>{if(e.key.toLowerCase()==='p'&&state.active)state.paused=!state.paused;if(e.code==='Space'){e.preventDefault();fire()}};window.onresize=resize;resize();hud();requestAnimationFrame(loop);
+</script>
+<script src="minecraft.js"></script>
+</body>
+</html>
